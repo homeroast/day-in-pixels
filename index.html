@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Day in Pixels">
+<meta name="description" content="A pixel-by-pixel view of the 86,400 seconds in your day.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<title>The Day in Pixels</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#192630;--done:#16a085;--remaining:#34434e;--text:#edf2f4;--muted:#91a1aa;--accent:#e5b95c;--line:#293b47}
+*{box-sizing:border-box}
+body{margin:0;padding:max(24px,env(safe-area-inset-top)) 14px max(28px,env(safe-area-inset-bottom));background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.container{width:min(1200px,100%);margin:auto}
+header{text-align:center;margin:8px 0 28px}
+h1{margin:0 0 8px;font-size:clamp(1.45rem,5vw,2rem);letter-spacing:.18em}
+.subtitle{color:var(--muted);font-size:.72rem;letter-spacing:.16em}
+.clock{text-align:center;font-size:clamp(3rem,12vw,5.5rem);font-weight:650;letter-spacing:.035em;font-variant-numeric:tabular-nums}
+.date{text-align:center;color:var(--muted);margin:4px 0 25px;font-size:.9rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:650px;margin:0 auto 26px;text-align:center}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 5px;min-width:0}
+.stat-value{font-size:clamp(1.05rem,4vw,1.65rem);font-weight:650;font-variant-numeric:tabular-nums}
+.stat-label{color:var(--muted);font-size:.62rem;letter-spacing:.08em;margin-top:5px}
+.hour-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.hour{background:var(--panel);padding:10px;border-radius:10px;border:1px solid var(--line);min-width:0}
+.hour.current{border-color:var(--accent);box-shadow:0 0 0 1px #e5b95c22}
+.hour-header{display:flex;justify-content:space-between;gap:5px;align-items:center;margin-bottom:8px;font-size:.72rem}
+.hour-label{font-weight:700}
+.hour-percent{color:var(--muted);font-variant-numeric:tabular-nums}
+.pixel-grid{display:grid;grid-template-columns:repeat(60,minmax(0,1fr));gap:1px}
+.pixel{aspect-ratio:1;min-width:0;background:var(--remaining);border-radius:.5px}
+.pixel.done{background:var(--done)}
+.hour-footer{color:var(--muted);font-size:.62rem;margin-top:7px}
+.legend{display:flex;justify-content:center;flex-wrap:wrap;gap:18px;margin:24px 0 0;color:var(--muted);font-size:.75rem}
+.legend span{display:flex;align-items:center;gap:7px}
+.swatch{width:10px;height:10px;border-radius:2px;display:inline-block}
+footer{text-align:center;color:var(--muted);margin:28px 0 8px;font-size:.72rem}
+@media(min-width:650px){.hour-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.hour{padding:12px}}
+</style>
+</head>
+<body>
+<main class="container">
+<header><h1>THE DAY IN PIXELS</h1><div class="subtitle">24 HOURS · 86,400 SECONDS</div></header>
+<div class="clock" id="clock">00:00:00</div>
+<div class="date" id="date"></div>
+<section class="stats" aria-label="Daily time statistics">
+<div class="stat"><div class="stat-value" id="elapsed">0%</div><div class="stat-label">DAY ELAPSED</div></div>
+<div class="stat"><div class="stat-value" id="remaining">100%</div><div class="stat-label">DAY REMAINING</div></div>
+<div class="stat"><div class="stat-value" id="seconds">86,400</div><div class="stat-label">SECONDS LEFT</div></div>
+</section>
+<section class="hour-grid" id="hourGrid" aria-label="Twenty-four hourly pixel grids"></section>
+<div class="legend">
+<span><i class="swatch" style="background:var(--done)"></i>Elapsed</span>
+<span><i class="swatch" style="background:var(--remaining)"></i>Remaining</span>
+<span><i class="swatch" style="background:var(--accent)"></i>Current hour</span>
+</div>
+<footer>86,400 seconds. One day. Make them count.</footer>
+</main>
+<script>
+(() => {
+  const TOTAL=86400, PER_HOUR=3600;
+  const grid=document.getElementById("hourGrid");
+  const pixelsByHour=[], percentEls=[], footerEls=[], cards=[];
+
+  // Build all 86,400 one-second pixels once.
+  for(let h=0;h<24;h++){
+    const card=document.createElement("article");
+    card.className="hour";
+    const header=document.createElement("div");
+    header.className="hour-header";
+    const label=document.createElement("span");
+    label.className="hour-label";
+    label.textContent=String(h).padStart(2,"0")+":00";
+    const percent=document.createElement("span");
+    percent.className="hour-percent";
+    percent.textContent="0%";
+    header.append(label,percent);
+
+    const pixelGrid=document.createElement("div");
+    pixelGrid.className="pixel-grid";
+    const pixels=[],fragment=document.createDocumentFragment();
+    for(let s=0;s<PER_HOUR;s++){
+      const pixel=document.createElement("i");
+      pixel.className="pixel";
+      pixel.setAttribute("aria-hidden","true");
+      fragment.appendChild(pixel);
+      pixels.push(pixel);
+    }
+    pixelGrid.appendChild(fragment);
+
+    const footer=document.createElement("div");
+    footer.className="hour-footer";
+    footer.textContent="3,600 seconds";
+    card.append(header,pixelGrid,footer);
+    grid.appendChild(card);
+    pixelsByHour.push(pixels);percentEls.push(percent);footerEls.push(footer);cards.push(card);
+  }
+
+  let previousElapsed=-1;
+  function update(){
+    const now=new Date(),h=now.getHours(),m=now.getMinutes(),s=now.getSeconds();
+    const elapsed=h*3600+m*60+s,remaining=TOTAL-elapsed;
+
+    document.getElementById("clock").textContent=[h,m,s].map(n=>String(n).padStart(2,"0")).join(":");
+    document.getElementById("date").textContent=now.toLocaleDateString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric"});
+    document.getElementById("elapsed").textContent=(elapsed/TOTAL*100).toFixed(2)+"%";
+    document.getElementById("remaining").textContent=(remaining/TOTAL*100).toFixed(2)+"%";
+    document.getElementById("seconds").textContent=remaining.toLocaleString();
+
+    // Reset safely at midnight or if the device clock moves backward.
+    if(elapsed<previousElapsed){
+      for(const group of pixelsByHour)for(const p of group)p.classList.remove("done");
+      previousElapsed=0;
+    }
+    for(let i=Math.max(0,previousElapsed);i<elapsed;i++){
+      pixelsByHour[Math.floor(i/PER_HOUR)][i%PER_HOUR].classList.add("done");
+    }
+    previousElapsed=elapsed;
+
+    for(let hour=0;hour<24;hour++){
+      cards[hour].classList.toggle("current",hour===h);
+      const count=hour<h?PER_HOUR:hour===h?m*60+s:0;
+      percentEls[hour].textContent=(count/PER_HOUR*100).toFixed(1)+"%";
+      footerEls[hour].textContent=count===PER_HOUR?"Hour complete":(PER_HOUR-count).toLocaleString()+" seconds remaining";
+    }
+  }
+  function tick(){update();setTimeout(tick,1000-(Date.now()%1000));}
+  update();
+  setTimeout(tick,1000-(Date.now()%1000));
+
+  if("serviceWorker" in navigator){
+    window.addEventListener("load",()=>{
+      navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("Offline setup unavailable:",err));
+    });
+  }
+})();
+</script>
+</body>
+</html>
